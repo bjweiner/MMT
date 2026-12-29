@@ -21,6 +21,12 @@ degtorad = np.pi / 180.0
 # from 90 to 30.
 elev_array = np.array([30., 40., 50., 60., 70., 80., 90.])
 disp_array = np.array([1.87, 1.29, 0.91, 0.63, 0.40, 0.19, 0.0])
+# Reverse the sign of disp array so that it points down to lower alt
+# this is what I think the ADC needs to do to counteract the atmosphere,
+# blue light needs to be pushed down.  This means the arrow will point
+# from red light to blue light, which is a little more intuitive since
+# the effect is strong at the blue end of the spectrum.
+disp_array = - disp_array
 n_elev = len(elev_array)
 
 # Sign of angles is positive CCW
@@ -108,8 +114,8 @@ def plot_one_disp(axs, iplot, elev1, disp1, angle_cmd1, disp_alt1, disp_az1, lab
     # ax_current.plot([0.0, disp_az1], [0.0, disp_alt1], 'r-')
     # ax_current.arrow(0.0, 0.0, 0.0, disp1, color='blue')
     # ax_current.arrow(0.0, 0.0, disp_az1, disp_alt1, color='red')
-    ax_current.annotate("", xytext=(0.0, 0.0), xy=(0.0, disp1), arrowprops=dict(arrowstyle='->, head_length=0.3, head_width=0.15', color='blue'))
-    ax_current.annotate("", xytext=(0.0, 0.0), xy=(disp_az1, disp_alt1), arrowprops=dict(arrowstyle='->, head_length=0.3, head_width=0.15', color='red'))
+    ax_current.annotate("", xytext=(0.0, 0.0), xy=(0.0, disp1), arrowprops=dict(arrowstyle='->, head_length=0.22, head_width=0.11', color='blue'))
+    ax_current.annotate("", xytext=(0.0, 0.0), xy=(disp_az1, disp_alt1), arrowprops=dict(arrowstyle='->, head_length=0.22, head_width=0.11', color='red'))
     ax_current.text(xrad*0.6, yrad*0.75, 'alt {0:3.0f}'.format(elev1), fontsize='small' )
     ax_current.text(xrad*0.6, yrad*0.5, 'ADC {0:4.1f}'.format(angle_cmd1), fontsize='small' )
     ax_current.tick_params(axis='both', which='major', labelsize='small')
@@ -138,11 +144,13 @@ def plot_dispersions(elev_array, disp_array, angle_cmd, disp_alt, disp_az, label
             plt.xlabel('az, arcsec', fontsize='small')
             plt.ylabel('alt, arcsec', fontsize='small')
         #
-    plt.figtext(0.55, 0.27, "dispersion needed 400->700", color="blue")
+    # plt.figtext(0.55, 0.27, "dispersion needed 400->700", color="blue")
+    plt.figtext(0.55, 0.27, "dispersion needed 700->400nm", color="blue")
     plt.figtext(0.55, 0.22, "ADC dispersion effect", color="red")
     plt.figtext(0.55, 0.12, "offsets " + label)
     ## fig.savefig('disp_' + label + '.pdf')
     plt.savefig('disp_' + label + '.pdf')
+    plt.savefig('disp_' + label + '.png')
     plt.clf()
     return
     
@@ -165,12 +173,22 @@ def calc_dispersions(elev_array, disp_array, dispconst, adc_west_home, adc_east_
     angle_set_w = angle_cmd_w + (adc_west_home + adc_west_offset)
     angle_set_e = angle_cmd_e + (adc_east_home + adc_east_offset)
 
+    # I believe that atmospheric dispersion causes the blue light
+    # to be a little closer to zenith, so you want the ADC to push
+    # blue light down more. 
+    # I decided to negate disp_array above, so that
+    # the normal-operation arrow points down.  This means blue light
+    # is at the tip of the arrow, ie dispersion from 700 to 400 nm,
+    # which is visually more representative since dispersion affects
+    # the blue end of the spectrum mostly and we are probably guiding
+    # in the red.  Note that I am sure about the alt direction, but
+    # much less sure about the azimuth direction.
     disp_alt = dispconst * (np.sin(angle_set_w * degtorad) - np.sin(angle_set_e * degtorad))
-    disp_az = dispconst * (np.cos(angle_set_w * degtorad) - np.cos(angle_set_e * degtorad))
+    disp_az =  dispconst * (np.cos(angle_set_w * degtorad) - np.cos(angle_set_e * degtorad))
 
     # The desired disp should come out at the values: disp_to_correct and 0
     disp_alt_desired = dispconst * (np.sin(angle_cmd_w * degtorad) - np.sin(angle_cmd_e * degtorad))
-    disp_az_desired = dispconst * (np.cos(angle_cmd_w * degtorad) - np.cos(angle_cmd_e * degtorad))
+    disp_az_desired =  dispconst * (np.cos(angle_cmd_w * degtorad) - np.cos(angle_cmd_e * degtorad))
 
     disp_table = Table([elev_array, disp_array, angle_cmd_w, angle_cmd_e, angle_set_w, angle_set_e, disp_alt, disp_az])
     
